@@ -1,0 +1,46 @@
+#!/bin/bash
+#
+# git-getfile: Save a file at a given commit id from a git repo and set the
+#              modification time to the time of the commit.
+
+set -e
+
+SCRIPT=$(basename $0)
+REPO_PATH=$1
+COMMIT_ID=$2
+FILE_PATH_IN_REPO=$3
+OUTPUT_PATH=$4
+
+usage()
+{
+    echo "$1"
+    echo
+    echo "Usage:"
+    echo "    $SCRIPT <repo-path> <commit-id> <file-path-in-repo> <output-path>"
+    exit 1
+}
+
+if [ $# -ne 4 ]
+then
+    usage "Expected 4 arguments!"
+fi
+
+if ! git -C "$REPO_PATH" rev-parse --is-inside-work-tree &> /dev/null
+then
+    usage "Path '$REPO_PATH' is not in a git repository!"
+fi
+
+if ! git -C "$REPO_PATH" rev-parse "$COMMIT_ID" -- &> /dev/null
+then
+    usage "'$COMMIT_ID' is not a valid commit id or ref!"
+fi
+
+if ! git -C "$REPO_PATH" show "$COMMIT_ID":"$FILE_PATH_IN_REPO" &> /dev/null
+then
+    usage "'$FILE_PATH_IN_REPO' does not exist at commit '$COMMIT_ID'!"
+fi
+
+git -C "$REPO_PATH" show "$COMMIT_ID":"$FILE_PATH_IN_REPO" > "$OUTPUT_PATH"
+
+MTIME=$(git -C "$REPO_PATH" show --no-patch --format=%ci "$COMMIT_ID")
+touch -m -d "$MTIME" "$OUTPUT_PATH"
